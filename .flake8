@@ -1,0 +1,4 @@
+[flake8]
+max-line-length = 125
+extend-ignore = E203,E402,F401,F403,W291
+max-complexity = 20

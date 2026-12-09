@@ -1,0 +1,28 @@
+# Ketheros Demo: public MCP demo server. Reached through APISIX (mcpdemo.ketheros.com -> DEMO_BIND);
+# never published on a public interface directly.
+name: ketheros-demo
+
+services:
+  ketheros-demo:
+    build: .
+    image: ketheros-demo:local
+    container_name: ketheros-demo
+    restart: unless-stopped
+    ports:
+      - "${DEMO_BIND:-127.0.0.1:8495}:8000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-https://mcpdemo.ketheros.com}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-mcpdemo.ketheros.com}
+      REPO_URL: ${REPO_URL:-https://github.com/ketheros/ketheros-demo}
+      DATA_DIR: /data
+    volumes:
+      - demo-data:/data  # only the public usage counters
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  demo-data:

@@ -1,0 +1,145 @@
+"""End to end: the real server on a local port, real MCP clients, the confirmation page over HTTP."""
+
+import asyncio
+import json
+import socket
+import threading
+import time
+from datetime import date, timedelta
+
+import httpx
+import pytest
+import uvicorn
+from mcp import Client
+from mcp.server.transport_security import TransportSecuritySettings
+
+from ketheros_demo.sandbox import Store
+from ketheros_demo.server import build_server
+
+TOMORROW = (date.today() + timedelta(days=1)).isoformat()
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    store = Store(str(tmp_path_factory.mktemp("data")))
+    app = build_server(url, store).streamable_http_app(
+        json_response=True, transport_security=TransportSecuritySettings(allowed_hosts=[f"127.0.0.1:{port}"])
+    )
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=srv.run, daemon=True).start()
+    for _ in range(100):
+        if srv.started:
+            break
+        time.sleep(0.05)
+    yield url, store
+    srv.should_exit = True
+
+
+def data(result):
+    assert not result.is_error, result.content
+    return json.loads(result.content[0].text)
+
+
+async def call(client, tool, **args):
+    return await client.call_tool(tool, args)
+
+
+async def start(client):
+    return data(await call(client, "start_demo"))["sandbox_id"]
+
+
+def test_full_flow_with_roles_confirmation_and_audit(server):
+    url, store = server
+
+    async def flow():
+        async with Client(url + "/mcp") as client:
+            tools = {t.name: t for t in (await client.list_tools()).tools}
+            assert tools["find_free_rooms"].annotations.read_only_hint is True
+            assert tools["cancel_booking"].annotations.destructive_hint is True
+
+            sid = await start(client)
+            free = data(
+                await call(
+                    client, "find_free_rooms", sandbox_id=sid, date=TOMORROW, start="13:00", end="14:00", people=6
+                )
+            )
+            assert "Spree" not in [r["name"] for r in free["free_rooms"]]  # seeded hiring interview
+            assert "Havel" in [r["name"] for r in free["free_rooms"]]
+
+            refused = await call(
+                client,
+                "book_room",
+                sandbox_id=sid,
+                room="Havel",
+                date=TOMORROW,
+                start="13:00",
+                end="14:00",
+                title="Demo",
+            )
+            assert refused.is_error and "Permission denied" in refused.content[0].text
+
+            data(await call(client, "switch_role", sandbox_id=sid, role="editor"))
+            pending = data(
+                await call(
+                    client,
+                    "book_room",
+                    sandbox_id=sid,
+                    room="Havel",
+                    date=TOMORROW,
+                    start="13:00",
+                    end="14:00",
+                    title="<script>x</script> Demo",
+                )
+            )
+            assert pending["status"] == "waiting for approval"
+            mine = data(await call(client, "list_bookings", sandbox_id=sid, mine_only=True))
+            assert mine["bookings"] == []  # nothing booked before approval
+
+            async with httpx.AsyncClient() as http:
+                page = await http.get(pending["confirmation_url"])
+                assert page.status_code == 200 and "<script>x" not in page.text and "&lt;script&gt;" in page.text
+                done = await http.post(pending["confirmation_url"], data={"decision": "approve"})
+                assert "Approved" in done.text
+
+            mine = data(await call(client, "list_bookings", sandbox_id=sid, mine_only=True))
+            assert [b["room"] for b in mine["bookings"]] == ["Havel"]
+
+            others = data(await call(client, "list_bookings", sandbox_id=sid, date=TOMORROW))["bookings"]
+            someone_else = next(b for b in others if b["owner"] != mine["bookings"][0]["owner"])
+            refused = await call(client, "cancel_booking", sandbox_id=sid, booking_id=someone_else["id"])
+            assert refused.is_error and "admin" in refused.content[0].text
+
+            audit = data(await call(client, "show_audit_log", sandbox_id=sid, limit=50))["entries"]
+            outcomes = [e["outcome"] for e in audit]
+            assert outcomes.count("denied") == 2 and "approved via link" in outcomes
+
+    asyncio.run(flow())
+    assert store.stats["changes_approved"] >= 1 and store.stats["tool_calls"] >= 9
+
+
+def test_each_session_gets_its_own_sandbox(server):
+    url, store = server
+
+    async def two_visitors():
+        async with Client(url + "/mcp") as a, Client(url + "/mcp") as b:
+            sid_a, sid_b = await start(a), await start(b)
+            data(await call(a, "switch_role", sandbox_id=sid_a, role="admin"))
+            audit_a = data(await call(a, "show_audit_log", sandbox_id=sid_a))["entries"]
+            audit_b = data(await call(b, "show_audit_log", sandbox_id=sid_b))["entries"]
+            expired = await call(b, "list_bookings", sandbox_id="acme-made-up")
+            assert expired.is_error and "start_demo" in expired.content[0].text
+            return audit_a[-1]["role"], audit_b[-1]["role"]
+
+    assert asyncio.run(two_visitors()) == ("admin", "viewer")
+
+
+def test_landing_and_stats_pages(server):
+    url, _ = server
+    page = httpx.get(url + "/")
+    assert page.status_code == 200 and url + "/mcp" in page.text
+    assert httpx.get(url + "/stats").json()["sessions_started"] >= 1
+    assert httpx.get(url + "/confirm/not-a-token").status_code == 404

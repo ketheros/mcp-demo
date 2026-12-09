@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.ketheros/demo",
+  "title": "Ketheros Demo",
+  "description": "Try a production-style MCP server: roles, confirmation links for every change, audit log. No login.",
+  "version": "0.1.0",
+  "websiteUrl": "https://mcpdemo.ketheros.com",
+  "repository": {
+    "url": "https://github.com/ketheros/ketheros-demo",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcpdemo.ketheros.com/mcp"
+    }
+  ]
+}
