@@ -13,7 +13,7 @@ services:
     environment:
       PUBLIC_URL: ${PUBLIC_URL:-https://mcpdemo.ketheros.com}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-mcpdemo.ketheros.com}
-      REPO_URL: ${REPO_URL:-https://github.com/ketheros/ketheros-demo}
+      REPO_URL: ${REPO_URL:-https://github.com/ketheros/mcp-demo}
       DATA_DIR: /data
     volumes:
       - demo-data:/data  # only the public usage counters

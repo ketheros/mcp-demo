@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "websiteUrl": "https://mcpdemo.ketheros.com",
   "repository": {
-    "url": "https://github.com/ketheros/ketheros-demo",
+    "url": "https://github.com/ketheros/mcp-demo",
     "source": "github"
   },
   "remotes": [
