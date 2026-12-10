@@ -34,7 +34,7 @@ SANDBOX_SETTING = ToolAnnotations(
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
 
-log = logging.getLogger("ketheros_demo")
+log = logging.getLogger("mcp_demo")
 
 
 def room_name(room_id: str) -> str:

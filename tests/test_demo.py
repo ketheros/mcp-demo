@@ -13,8 +13,8 @@ import uvicorn
 from mcp import Client
 from mcp.server.transport_security import TransportSecuritySettings
 
-from ketheros_demo.sandbox import Store
-from ketheros_demo.server import build_server
+from mcp_demo.sandbox import Store
+from mcp_demo.server import build_server
 
 TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 

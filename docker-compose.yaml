@@ -1,12 +1,12 @@
 # Ketheros Demo: public MCP demo server. Reached through APISIX (mcpdemo.ketheros.com -> DEMO_BIND);
 # never published on a public interface directly.
-name: ketheros-demo
+name: mcp-demo
 
 services:
-  ketheros-demo:
+  mcp-demo:
     build: .
-    image: ketheros-demo:local
-    container_name: ketheros-demo
+    image: mcp-demo:local
+    container_name: mcp-demo
     restart: unless-stopped
     ports:
       - "${DEMO_BIND:-127.0.0.1:8495}:8000"

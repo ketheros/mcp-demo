@@ -9,7 +9,7 @@ install: ## Install dependencies
 	uv sync
 
 start-local: ## Run locally on http://localhost:8000 (no Docker)
-	PUBLIC_URL=http://localhost:8000 ALLOWED_HOSTS=localhost:8000,127.0.0.1:8000 DATA_DIR=.data uv run python -m ketheros_demo
+	PUBLIC_URL=http://localhost:8000 ALLOWED_HOSTS=localhost:8000,127.0.0.1:8000 DATA_DIR=.data uv run python -m mcp_demo
 
 test: ## Run the end-to-end tests
 	uv run pytest -q
