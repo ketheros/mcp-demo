@@ -52,8 +52,14 @@ make test
 make start-local   # http://localhost:8000, MCP at /mcp
 ```
 
-Docker: `make deploy` builds and starts the container (see `docker-compose.yaml`).
-Settings: `PUBLIC_URL`, `ALLOWED_HOSTS`, `REPO_URL`, `DATA_DIR` (public usage counters only), `PORT`.
+Docker on your own server:
+
+```bash
+cp .env.example .env   # set DEMO_BIND, PUBLIC_URL, ALLOWED_HOSTS
+make deploy            # builds and starts the container
+```
+
+Every setting is explained in `.env.example`. There are no secrets to manage.
 
 ## What this demo leaves out on purpose
 
