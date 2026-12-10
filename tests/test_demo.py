@@ -162,3 +162,24 @@ def test_rate_limit_refuses_one_visitor_and_not_the_next(tmp_path):
     first, other = asyncio.run(hits())
     assert first == [200, 200, 200, 429]
     assert other == 200
+
+
+def test_parallel_tool_calls_count_without_crashing(tmp_path):
+    # Claude.ai calls tools in parallel; each call saves the counters to disk.
+    store = Store(str(tmp_path))
+    errors = []
+
+    def count_many():
+        try:
+            for _ in range(200):
+                store.count("tool_calls")
+        except Exception as e:  # noqa: BLE001 - any crash is the failure we look for
+            errors.append(e)
+
+    threads = [threading.Thread(target=count_many) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert json.loads((tmp_path / "stats.json").read_text())["tool_calls"] == 1600

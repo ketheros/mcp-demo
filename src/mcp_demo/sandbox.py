@@ -155,6 +155,7 @@ class Store:
 
     def __init__(self, data_dir: str | None = None):
         self._lock = threading.Lock()
+        self._stats_lock = threading.Lock()
         self._sandboxes: dict[str, Sandbox] = {}
         self._pending: dict[str, PendingChange] = {}
         self._stats_file = Path(data_dir) / "stats.json" if data_dir else None
@@ -163,12 +164,14 @@ class Store:
             self.stats.update(json.loads(self._stats_file.read_text()))
 
     def count(self, counter: str) -> None:
-        self.stats[counter] += 1
-        if self._stats_file:
-            self._stats_file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self._stats_file.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.stats))
-            tmp.replace(self._stats_file)
+        # Own lock: tools run in parallel threads, and count() is also called while _lock is held.
+        with self._stats_lock:
+            self.stats[counter] += 1
+            if self._stats_file:
+                self._stats_file.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self._stats_file.with_suffix(".tmp")
+                tmp.write_text(json.dumps(self.stats))
+                tmp.replace(self._stats_file)
 
     def _drop_expired(self) -> None:
         cutoff = time.time() - SANDBOX_TTL_SECONDS
