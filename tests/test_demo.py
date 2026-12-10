@@ -60,6 +60,8 @@ def test_full_flow_with_roles_confirmation_and_audit(server):
             tools = {t.name: t for t in (await client.list_tools()).tools}
             assert tools["find_free_rooms"].annotations.read_only_hint is True
             assert tools["cancel_booking"].annotations.destructive_hint is True
+            assert tools["start_demo"].annotations.read_only_hint is True
+            assert tools["switch_role"].annotations.read_only_hint is False
 
             sid = await start(client)
             free = data(

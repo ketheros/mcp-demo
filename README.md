@@ -32,8 +32,8 @@ Then ask: "Which rooms are free tomorrow from 10 to 11 for 6 people?", "Book one
 
 | Tool | Does | Safety label |
 |---|---|---|
-| `start_demo` | creates your sandbox, returns its id | write (sandbox only) |
-| `switch_role` | viewer, editor or admin | write (sandbox only) |
+| `start_demo` | creates your private sandbox, returns its id | read-only (changes nothing others see) |
+| `switch_role` | viewer, editor or admin, only when you ask for it | write (a change of rights should ask) |
 | `find_free_rooms` | free rooms for a slot and group size | read-only |
 | `list_bookings` | bookings by date, or only yours | read-only |
 | `book_room` | requests a booking, returns a confirmation link | write |

@@ -104,7 +104,7 @@ class Sandbox:
             self.log(action, "denied", reason=f"role {self.role} may not do this")
             raise DemoError(
                 f"Permission denied: the role '{self.role}' may not {action}. "
-                f"Allowed roles: {', '.join(allowed)}. Use switch_role to try another role."
+                f"Allowed roles: {', '.join(allowed)}. Tell the user; switch roles only if they ask you to."
             )
 
     def booking_you_may_cancel(self, booking_id: str) -> dict:

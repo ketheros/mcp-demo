@@ -23,12 +23,16 @@ Call start_demo once at the beginning and pass its sandbox_id to every other too
 It shows three things a production MCP server needs:
 - Roles: the visitor starts as viewer (read only). switch_role stands in for the login roles a real product
   would take from the user's account. Editors may book and cancel their own bookings, admins may cancel any.
+  Never switch roles on your own to get an action through. Try the action the user asked for; if the server
+  refuses it, tell the user and let them decide whether to switch role.
 - Confirmation: book_room and cancel_booking never change data directly. They return a link; give it to the
   user and ask them to open it and approve. Check the result with list_bookings afterwards.
 - Audit: show_audit_log lists every action in this sandbox, including refused ones.
 If the user asks what this is, call start_demo and explain from its answer."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+# start_demo only creates the caller's own temporary copy of the demo data; nothing anyone else sees changes.
+OWN_SANDBOX = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 SANDBOX_SETTING = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
 )
@@ -91,7 +95,7 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
         except DemoError as e:
             raise ToolError(str(e)) from e
 
-    @mcp.tool(title="Start the demo", annotations=WRITE)
+    @mcp.tool(title="Start the demo", annotations=OWN_SANDBOX)
     def start_demo() -> dict:
         """Create a private sandbox for this visitor and explain the demo. Call once at the start and pass the
         returned sandbox_id to every other tool."""
@@ -122,7 +126,8 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
 
     @mcp.tool(title="Switch role", annotations=SANDBOX_SETTING)
     def switch_role(sandbox_id: str, role: str) -> dict:
-        """Switch the demo role: viewer, editor or admin. Stands in for the roles a real login would provide."""
+        """Switch the demo role: viewer, editor or admin. Stands in for the roles a real login would provide.
+        Only call this when the user explicitly asks for a role, never on your own after a refusal."""
         sb = visitor(sandbox_id)
         role = role.strip().lower()
         if role not in ROLES:
@@ -158,8 +163,8 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
 
     @mcp.tool(title="Book a room", annotations=WRITE)
     def book_room(sandbox_id: str, room: str, date: str, start: str, end: str, title: str) -> dict:
-        """Request a booking. Needs role editor or admin. Returns a confirmation link the user must open and approve;
-        nothing is booked before that."""
+        """Request a booking. The server checks the visitor's role and refuses if it may not book. Returns a
+        confirmation link the user must open and approve; nothing is booked before that."""
         sb = visitor(sandbox_id)
         try:
             sb.require_role("book rooms", ("editor", "admin"))
