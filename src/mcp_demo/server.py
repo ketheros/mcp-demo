@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
@@ -35,6 +36,38 @@ WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent
 DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
 
 log = logging.getLogger("mcp_demo")
+
+
+class PerVisitorRateLimit:
+    """ASGI wrapper: at most `per_minute` requests per visitor IP in each clock minute, then HTTP 429.
+
+    The visitor IP is Cloudflare's CF-Connecting-IP header, else the connecting peer. Counts restart every
+    minute, so memory stays bounded by the number of visitors in one minute.
+    """
+
+    def __init__(self, app, per_minute: int):
+        self.app = app
+        self.per_minute = per_minute
+        self.minute = 0
+        self.requests_by_ip: dict[str, int] = {}
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        minute = int(time.time() // 60)
+        if minute != self.minute:
+            self.minute, self.requests_by_ip = minute, {}
+        headers = dict(scope.get("headers") or [])
+        ip = headers.get(b"cf-connecting-ip", b"").decode() or (scope.get("client") or ("unknown",))[0]
+        self.requests_by_ip[ip] = self.requests_by_ip.get(ip, 0) + 1
+        if self.requests_by_ip[ip] > self.per_minute:
+            refused = JSONResponse(
+                {"error": "Too many requests from your address. Try again in a minute."},
+                status_code=429,
+                headers={"Retry-After": "60"},
+            )
+            return await refused(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 def room_name(room_id: str) -> str:
@@ -215,6 +248,7 @@ def main() -> None:
         stateless_http=True,
         transport_security=TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=[public_url]),
     )
+    app = PerVisitorRateLimit(app, int(os.environ.get("RATE_LIMIT_PER_MINUTE", "600")))
     uvicorn.run(
         app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")), proxy_headers=True, forwarded_allow_ips="*"
     )

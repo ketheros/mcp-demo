@@ -14,7 +14,7 @@ from mcp import Client
 from mcp.server.transport_security import TransportSecuritySettings
 
 from mcp_demo.sandbox import Store
-from mcp_demo.server import build_server
+from mcp_demo.server import PerVisitorRateLimit, build_server
 
 TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 
@@ -143,3 +143,20 @@ def test_landing_and_stats_pages(server):
     assert page.status_code == 200 and url + "/mcp" in page.text
     assert httpx.get(url + "/stats").json()["sessions_started"] >= 1
     assert httpx.get(url + "/confirm/not-a-token").status_code == 404
+
+
+def test_rate_limit_refuses_one_visitor_and_not_the_next(tmp_path):
+    app = build_server("http://demo.test", Store(str(tmp_path))).streamable_http_app(json_response=True)
+    limited = PerVisitorRateLimit(app, per_minute=3)
+
+    async def hits():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=limited), base_url="http://demo.test") as c:
+            first = [
+                (await c.get("/healthz", headers={"CF-Connecting-IP": "203.0.113.1"})).status_code for _ in range(4)
+            ]
+            other = (await c.get("/healthz", headers={"CF-Connecting-IP": "203.0.113.2"})).status_code
+            return first, other
+
+    first, other = asyncio.run(hits())
+    assert first == [200, 200, 200, 429]
+    assert other == 200
