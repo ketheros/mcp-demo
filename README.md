@@ -55,6 +55,23 @@ make start-local   # http://localhost:8000, MCP at /mcp
 Docker: `make deploy` builds and starts the container (see `docker-compose.yaml`).
 Settings: `PUBLIC_URL`, `ALLOWED_HOSTS`, `REPO_URL`, `DATA_DIR` (public usage counters only), `PORT`.
 
+## What this demo leaves out on purpose
+
+The demo is small so you can read it in ten minutes. A production server for a real product
+adds the parts that take the actual work:
+
+- **Login through your own identity provider** (OAuth), so every call runs as a real user
+  with the rights that user has in your product. No shared keys, no role-switch tool.
+- **Tools designed from your API and your users' jobs**, then tested against real prompts
+  until the assistant picks the right tool with the right arguments.
+- **Your permission model carried through**: tenants, teams and object-level rights,
+  enforced on the server, not left to the model.
+- **Durable approvals and audit**: confirmations and logs stored in your system, exportable
+  for compliance.
+- **Operations**: rate limits per user and tenant, monitoring, alerting, EU hosting.
+- **Directory listings**: passing the Claude and ChatGPT directory reviews, and updates
+  when your API or the MCP spec changes.
+
 ## Want this for your product?
 
 Ketheros builds MCP servers for software products: the login bridge to your users' accounts,
