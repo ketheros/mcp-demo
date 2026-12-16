@@ -1,6 +1,9 @@
 """HTML for the two pages people see in a browser: the landing page and the confirmation page."""
 
+from datetime import datetime
 from html import escape
+
+from .sandbox import YOU
 
 STYLE = """
 :root { --paper:#f8f7f3; --card:#fff; --ink:#1c1f26; --soft:#5b5f6b; --line:#e4e1d8; --gold:#9a7420;
@@ -100,7 +103,8 @@ def confirmation(change, room_name: str, done_message: str = "") -> str:
             ("Time", f'{p.get("start", "")}-{p.get("end", "")}'),
             ("Title", p.get("title", "")),
         ]
-    rows += [("Requested as", change.requested_by_role), ("Requested at", change.requested_at)]
+    requested_at = datetime.fromisoformat(change.requested_at.replace("Z", "+00:00")).strftime("%-d %b %Y, %H:%M UTC")
+    rows += [("Requested by", f"{YOU} ({change.requested_by_role})"), ("Requested at", requested_at)]
     details = "".join(f"<dt>{escape(k)}</dt><dd>{escape(str(v))}</dd>" for k, v in rows)
     if change.status == "pending":
         footer = """<form method="post" class="actions">

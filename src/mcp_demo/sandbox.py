@@ -30,16 +30,21 @@ ROOMS = [
 # (room, day offset, start, end, title, owner): fictional colleagues, so the visitor's own bookings stand out.
 SEED_BOOKINGS = [
     ("R2", 0, "09:00", "10:00", "Sales stand-up", "Mia Becker"),
-    ("R3", 0, "10:00", "11:30", "Customer onboarding: Example Corp", "Jonas Weber"),
+    ("R3", 0, "10:00", "11:30", "Customer onboarding: Example Corp", "Jonas Wolf"),
     ("R5", 0, "14:00", "16:00", "All hands", "Lea Schmidt"),
     ("R1", 0, "15:00", "15:30", "1:1", "Paul Fischer"),
     ("R3", 1, "09:30", "10:30", "Product review", "Lea Schmidt"),
     ("R2", 1, "13:00", "14:00", "Hiring interview", "Mia Becker"),
-    ("R4", 1, "11:00", "11:30", "Phone call", "Jonas Weber"),
+    ("R4", 1, "11:00", "11:30", "Phone call", "Jonas Wolf"),
     ("R5", 2, "10:00", "12:00", "Quarterly planning", "Paul Fischer"),
 ]
 
-YOU = "you (demo visitor)"
+# The demo visitor is signed in as this fictional person (matches the website mock-up).
+YOU = "Jana Weber"
+
+
+# One name per action in the audit log, the same for refusal, request and approval.
+ACTION_NAMES = {"book": "book room", "cancel": "cancel booking"}
 
 
 class DemoError(Exception):
@@ -83,7 +88,9 @@ class Sandbox:
         return datetime.fromtimestamp(self.created + SANDBOX_TTL_SECONDS, timezone.utc).strftime("%H:%M UTC")
 
     def log(self, action: str, outcome: str, **details) -> None:
-        self.audit.append({"time": _now(), "role": self.role, "action": action, "outcome": outcome, **details})
+        self.audit.append(
+            {"time": _now(), "who": YOU, "role": self.role, "action": action, "outcome": outcome, **details}
+        )
 
     def add_booking(self, room: str, day: str, start: str, end: str, title: str, owner: str) -> dict:
         booking = {
@@ -99,12 +106,12 @@ class Sandbox:
         self.bookings.append(booking)
         return booking
 
-    def require_role(self, action: str, allowed: tuple[str, ...]) -> None:
+    def require_role(self, action: str, allowed: tuple[str, ...], note: str = "") -> None:
         if self.role not in allowed:
-            self.log(action, "denied", reason=f"role {self.role} may not do this")
+            self.log(action, "denied", reason=f"role {self.role} may not do this{note}")
             raise DemoError(
-                f"Permission denied: the role '{self.role}' may not {action}. "
-                f"Allowed roles: {', '.join(allowed)}. Tell the user; switch roles only if they ask you to."
+                f"Permission denied: '{action}' needs the role {' or '.join(allowed)}{note}, and you are '{self.role}'. "
+                "Tell the user; switch roles only if they ask you to."
             )
 
     def booking_you_may_cancel(self, booking_id: str) -> dict:
@@ -112,9 +119,9 @@ class Sandbox:
         booking = next((b for b in self.bookings if b["id"].lower() == booking_id.strip().lower()), None)
         if booking is None:
             raise DemoError(f"No booking {booking_id!r} in this sandbox. Use list_bookings to see the ids.")
-        self.require_role("cancel bookings", ("editor", "admin"))
+        self.require_role("cancel booking", ("editor", "admin"))
         if booking["owner"] != YOU:
-            self.require_role("cancel other people's bookings", ("admin",))
+            self.require_role("cancel booking", ("admin",), note=" for someone else's booking")
         return booking
 
     def check_slot(self, room_id: str, day: str, start: str, end: str) -> dict:
@@ -223,7 +230,7 @@ class Store:
         p = change.payload
         if not approve:
             change.status = "rejected"
-            sandbox.log(f"{change.kind} booking", "rejected via link", token=token[:6])
+            sandbox.log(ACTION_NAMES[change.kind], "rejected via link", token=token[:6])
             return change
         try:
             if change.kind == "book":
@@ -236,9 +243,9 @@ class Store:
                 sandbox.bookings = [b for b in sandbox.bookings if b["id"] != p["booking_id"]]
         except DemoError as e:
             change.status = "failed"
-            sandbox.log(f"{change.kind} booking", "failed on approval", reason=str(e))
+            sandbox.log(ACTION_NAMES[change.kind], "failed on approval", reason=str(e))
             raise
         change.status = "approved"
-        sandbox.log(f"{change.kind} booking", "approved via link", **{k: v for k, v in p.items() if k != "title"})
+        sandbox.log(ACTION_NAMES[change.kind], "approved via link", **{k: v for k, v in p.items() if k != "title"})
         self.count("changes_approved")
         return change

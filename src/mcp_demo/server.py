@@ -109,6 +109,7 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
             "sandbox_id": sb.key,
             "product": "Acme Rooms, a made-up meeting-room booking tool (fictional data)",
             "built_by": "Ketheros (https://ketheros.com): MCP servers for software products",
+            "signed_in_as": YOU,
             "your_role": sb.role,
             "roles": {
                 "viewer": "read only",
@@ -167,7 +168,7 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
         confirmation link the user must open and approve; nothing is booked before that."""
         sb = visitor(sandbox_id)
         try:
-            sb.require_role("book rooms", ("editor", "admin"))
+            sb.require_role("book room", ("editor", "admin"))
             day, start, end = parse_day(date).isoformat(), parse_time(start), parse_time(end)
             checked = sb.check_slot(room, day, start, end)
         except DemoError as e:

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import socket
 import threading
 import time
@@ -104,6 +105,8 @@ def test_full_flow_with_roles_confirmation_and_audit(server):
             async with httpx.AsyncClient() as http:
                 page = await http.get(pending["confirmation_url"])
                 assert page.status_code == 200 and "<script>x" not in page.text and "&lt;script&gt;" in page.text
+                assert "Jana Weber (editor)" in page.text
+                assert re.search(r"<dd>\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC</dd>", page.text)
                 done = await http.post(pending["confirmation_url"], data={"decision": "approve"})
                 assert "Approved" in done.text
 
@@ -118,6 +121,9 @@ def test_full_flow_with_roles_confirmation_and_audit(server):
             audit = data(await call(client, "show_audit_log", sandbox_id=sid, limit=50))["entries"]
             outcomes = [e["outcome"] for e in audit]
             assert outcomes.count("denied") == 2 and "approved via link" in outcomes
+            assert {e["who"] for e in audit} == {"Jana Weber"}
+            booking_steps = [e["outcome"] for e in audit if e["action"] == "book room"]
+            assert booking_steps == ["denied", "waiting for approval", "approved via link"]
 
     asyncio.run(flow())
     assert store.stats["changes_approved"] >= 1 and store.stats["tool_calls"] >= 9
