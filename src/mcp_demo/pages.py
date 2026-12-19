@@ -5,37 +5,55 @@ from html import escape
 
 from .sandbox import YOU
 
+SITE = "https://ketheros.com"
+
+# Same look as ketheros.com: paper white, ink, brand gold #B58F1C, Archivo, square corners, light only.
 STYLE = """
-:root { --paper:#f8f7f3; --card:#fff; --ink:#1c1f26; --soft:#5b5f6b; --line:#e4e1d8; --gold:#9a7420;
-  --gold-fill:#b68f40; --gold-soft:#f6eedb; --good:#24704a; --bad:#a3332a; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --paper:#15171c; --card:#1c1f26; --ink:#f1f0ea;
-  --soft:#a9adb8; --line:#2c303a; --gold:#e0b638; --gold-fill:#b58f1c; --gold-soft:#2e2716;
-  --good:#6fcf9c; --bad:#f08a80; } }
+@font-face { font-family: Archivo; src: url(/archivo.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Familjen Grotesk"; src: url(/familjen-grotesk-600.woff2) format("woff2"); font-weight: 600;
+  font-display: swap; }
+:root { --paper:#fbfaf8; --card:#fff; --ink:#161a1f; --soft:#59606b; --line:#c8ccd2; --gold:#b58f1c;
+  --gold-ink:#846815; --gold-soft:#f5eedb; --good:#24704a; --bad:#a3332a; color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--paper); color:var(--ink); font:18px/1.55 "Segoe UI", system-ui, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 48px max(20px, env(safe-area-inset-left, 0px));
-  display:flex; flex-direction:column; gap:22px; }
-.brand { font: 600 .8rem ui-monospace, Menlo, monospace; letter-spacing:.12em; text-transform:uppercase;
-  color:var(--gold); }
-h1 { font-size: clamp(2rem, 6vw, 2.8rem); line-height:1.1; margin:0; letter-spacing:-.02em; }
-h2 { font-size: 1.25rem; margin: 0; }
+body { margin:0; background:var(--paper); color:var(--ink); font:18px/1.55 Archivo, system-ui, sans-serif; }
+a { color: var(--ink); text-decoration-color: var(--gold); text-underline-offset: 3px; }
+header { max-width: 72rem; margin: 0 auto; padding: 14px 28px; display:flex; align-items:center;
+  justify-content:space-between; gap:16px; }
+.logo { display:inline-flex; flex-direction:column; align-items:center; gap:6px; text-decoration:none; }
+.logo img { height: 46px; width:auto; }
+.logo span { font: 600 13px "Familjen Grotesk", Archivo, sans-serif; font-weight: 900; letter-spacing:.1em; }
+.back { font-weight:600; font-size:.9rem; letter-spacing:1.5px; text-transform:uppercase; padding:10px 18px;
+  border:1px solid var(--ink); text-decoration:none; }
+.back:hover { background: var(--ink); color: var(--paper); }
+main { max-width: 760px; margin: 0 auto; padding: 32px 28px 72px; display:flex; flex-direction:column; gap:22px; }
+.label { font: 600 .75rem ui-monospace, Menlo, monospace; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--gold-ink); }
+h1, h2 { font-weight: 560; letter-spacing: -.028em; line-height: 1.04; color: rgb(22 26 31 / .85);
+  text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); }
+h2 { font-size: 1.35rem; letter-spacing: -.015em; }
 p { margin: 0; }
 .soft { color: var(--soft); }
-.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px;
-  display:flex; flex-direction:column; gap:10px; }
-code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
-.url { background: var(--gold-soft); padding: 10px 14px; border-radius: 10px; overflow-x:auto; white-space:nowrap; }
+.card { background:var(--card); border:1px solid var(--line); padding:22px 24px;
+  display:flex; flex-direction:column; gap:12px; }
+code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: .88em; }
+.url { background: var(--gold-soft); padding: 10px 14px; overflow-x:auto; white-space:nowrap; }
+.tag { font-size:.75rem; font-weight:600; letter-spacing:1px; text-transform:uppercase; background:var(--gold);
+  color:#fff; padding:2px 8px; margin-left:6px; vertical-align: 2px; }
+.note { border-left: 3px solid var(--gold); padding: 4px 0 4px 14px; color: var(--soft); font-size: .95rem; }
 dl { display:grid; grid-template-columns: 9em 1fr; gap:6px 14px; margin:0; }
 dt { color: var(--soft); } dd { margin:0; overflow-wrap:anywhere; }
-.stats { display:flex; flex-wrap:wrap; gap:28px; }
-.stats b { display:block; font-size:2rem; color:var(--gold); font-variant-numeric: tabular-nums; }
-.actions { display:flex; gap:12px; flex-wrap:wrap; }
-button { font: inherit; padding: 10px 22px; border-radius: 10px; border: 1px solid var(--line); cursor:pointer;
-  background: var(--card); color: var(--ink); }
-button.approve { background: var(--gold-fill); border-color: var(--gold-fill); color: #fff; font-weight: 600; }
-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+button, .cta { font: inherit; font-weight:600; padding: 12px 24px; border: 1px solid var(--ink); cursor:pointer;
+  background: var(--card); color: var(--ink); text-decoration:none; }
+button.approve, .cta { background: var(--gold); border-color: var(--gold); color: #fff; }
+button:hover, .cta:hover { filter: brightness(1.08); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .ok { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
-ul { margin: 0; padding-left: 1.2em; }
+ul { margin: 0; padding-left: 1.2em; display:flex; flex-direction:column; gap:6px; }
+li::marker { color: var(--gold); }
+@media (max-width: 560px) { .back { padding: 8px 12px; font-size: .78rem; } dl { grid-template-columns: 1fr; }
+  dt { margin-top: 6px; } }
 """
 
 
@@ -43,12 +61,16 @@ def layout(title: str, body: str) -> str:
     return (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-        f"<title>{escape(title)}</title><style>{STYLE}</style></head>"
-        f'<body><main><div class="brand">Ketheros Demo</div>{body}</main></body></html>'
+        f'<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml">'
+        f'<link rel="apple-touch-icon" href="/icon.png">'
+        f"<title>{escape(title)}</title><style>{STYLE}</style></head><body>"
+        f'<header><a class="logo" href="{SITE}" aria-label="Ketheros home"><img src="/mark.svg" alt="">'
+        f'<span>KETHEROS</span></a><a class="back" href="{SITE}">&larr; Back to ketheros.com</a></header>'
+        f'<main><div class="label">Ketheros Demo</div>{body}</main></body></html>'
     )
 
 
-def landing(mcp_url: str, stats: dict, repo_url: str) -> str:
+def landing(mcp_url: str, repo_url: str) -> str:
     repo = f'<p>Source code: <a href="{escape(repo_url)}">{escape(repo_url)}</a> (MIT).</p>' if repo_url else ""
     return layout(
         "Ketheros Demo MCP Server",
@@ -61,9 +83,10 @@ Acme Rooms. No account, no real data: every visitor gets an own copy that resets
   <h2>Add it to your AI assistant</h2>
   <div class="url mono">{escape(mcp_url)}</div>
   <ul>
-    <li><b>Claude:</b> Settings, Connectors, Add custom connector, paste the URL.</li>
-    <li><b>ChatGPT:</b> Settings, Apps, Developer mode, Create app, paste the URL, no authentication.</li>
-    <li><b>Claude Code:</b> <code>claude mcp add --transport http ketheros-demo {escape(mcp_url)}</code></li>
+    <li><b>Claude</b><span class="tag">Easiest</span><br>Settings, Connectors, Add custom connector, paste the URL.</li>
+    <li><b>ChatGPT</b><br>Needs ChatGPT's Developer mode, a setting for custom apps that is not available on every
+      plan. Then Settings, Apps, Developer mode, Create app, paste the URL, no authentication.</li>
+    <li><b>Claude Code</b><br><code>claude mcp add --transport http ketheros-demo {escape(mcp_url)}</code></li>
   </ul>
 </div>
 <div class="card">
@@ -74,17 +97,11 @@ Acme Rooms. No account, no real data: every visitor gets an own copy that resets
     <li>"Switch me to editor and book it again." Then open the link and approve.</li>
     <li>"Show me the audit log."</li>
   </ul>
-</div>
-<div class="card">
-  <h2>Usage since {escape(str(stats.get("since", "")))}</h2>
-  <div class="stats">
-    <div><b>{stats.get("sessions_started", 0)}</b>sessions started</div>
-    <div><b>{stats.get("tool_calls", 0)}</b>tool calls</div>
-    <div><b>{stats.get("changes_approved", 0)}</b>changes approved</div>
-  </div>
+  <p class="note">Demo only: here you switch roles in the chat. In a real product your role comes from your login,
+  and the assistant cannot change it.</p>
 </div>
 {repo}
-<p class="soft">Want this for your product? <a href="https://ketheros.com">ketheros.com</a></p>
+<div class="actions"><a class="cta" href="{SITE}">Want this for your product? &rarr;</a></div>
 """,
     )
 

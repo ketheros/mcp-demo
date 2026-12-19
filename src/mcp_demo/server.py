@@ -3,14 +3,15 @@
 import logging
 import os
 import time
+from pathlib import Path
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import Icon, ToolAnnotations
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse
 
 from . import pages
 from .sandbox import OPENING_HOURS, ROLES, ROOMS, YOU, DemoError, Sandbox, Store, parse_day, parse_time
@@ -78,8 +79,25 @@ def room_name(room_id: str) -> str:
     return next((r["name"] for r in ROOMS if r["id"] == room_id), room_id)
 
 
+STATIC = Path(__file__).parent / "static"
+# Files the pages and AI assistants load: the Ketheros logo as icon, and the site's fonts.
+STATIC_FILES = {
+    "favicon.ico": "image/x-icon",
+    "icon.png": "image/png",
+    "icon.svg": "image/svg+xml",
+    "mark.svg": "image/svg+xml",
+    "archivo.woff2": "font/woff2",
+    "familjen-grotesk-600.woff2": "font/woff2",
+}
+
+
 def build_server(public_url: str, store: Store, repo_url: str = "") -> MCPServer:
-    mcp = MCPServer("Ketheros Demo", instructions=INSTRUCTIONS, website_url=public_url, version="0.1.0")
+    # Assistants that show server icons (the connector icon in Claude) take them from here.
+    icons = [
+        Icon(src=f"{public_url}/icon.png", mime_type="image/png", sizes=["512x512"]),
+        Icon(src=f"{public_url}/icon.svg", mime_type="image/svg+xml", sizes=["any"]),
+    ]
+    mcp = MCPServer("Ketheros Demo", instructions=INSTRUCTIONS, website_url=public_url, icons=icons, version="0.1.0")
     register_tools(mcp, store, public_url)
     register_pages(mcp, store, public_url.rstrip("/") + "/mcp", repo_url)
     return mcp
@@ -135,7 +153,11 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
             raise ToolError(f"Role must be one of {', '.join(ROLES)}.")
         old, sb.role = sb.role, role
         sb.log("switch role", "ok", **{"from": old, "to": role})
-        return {"role": role, "previous_role": old}
+        return {
+            "role": role,
+            "previous_role": old,
+            "note": "Demo only: in a real product the role comes from the user's login, not from the chat.",
+        }
 
     @mcp.tool(title="Find free rooms", annotations=READ)
     def find_free_rooms(sandbox_id: str, date: str, start: str, end: str, people: int = 1) -> dict:
@@ -215,11 +237,21 @@ def register_tools(mcp: MCPServer, store: Store, public_url: str) -> None:
 def register_pages(mcp: MCPServer, store: Store, mcp_url: str, repo_url: str) -> None:
     @mcp.custom_route("/", methods=["GET"], include_in_schema=False)
     async def landing(_: Request) -> HTMLResponse:
-        return HTMLResponse(pages.landing(mcp_url, store.stats, repo_url))
+        return HTMLResponse(pages.landing(mcp_url, repo_url))
 
     @mcp.custom_route("/stats", methods=["GET"], include_in_schema=False)
     async def stats(_: Request) -> JSONResponse:
         return JSONResponse(store.stats)
+
+    def serve_static(name: str, media_type: str) -> None:
+        @mcp.custom_route(f"/{name}", methods=["GET"], include_in_schema=False)
+        async def static_file(_: Request) -> FileResponse:
+            return FileResponse(
+                STATIC / name, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"}
+            )
+
+    for name, media_type in STATIC_FILES.items():
+        serve_static(name, media_type)
 
     @mcp.custom_route("/healthz", methods=["GET"], include_in_schema=False)
     async def healthz(_: Request) -> JSONResponse:

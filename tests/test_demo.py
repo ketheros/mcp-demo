@@ -85,7 +85,7 @@ def test_full_flow_with_roles_confirmation_and_audit(server):
             )
             assert refused.is_error and "Permission denied" in refused.content[0].text
 
-            data(await call(client, "switch_role", sandbox_id=sid, role="editor"))
+            assert "Demo only" in data(await call(client, "switch_role", sandbox_id=sid, role="editor"))["note"]
             pending = data(
                 await call(
                     client,
@@ -149,8 +149,23 @@ def test_landing_and_stats_pages(server):
     url, _ = server
     page = httpx.get(url + "/")
     assert page.status_code == 200 and url + "/mcp" in page.text
+    assert "sessions started" not in page.text and "Demo only" in page.text
     assert httpx.get(url + "/stats").json()["sessions_started"] >= 1
     assert httpx.get(url + "/confirm/not-a-token").status_code == 404
+
+
+def test_logo_is_served_and_announced_as_server_icon(server):
+    url, _ = server
+    for path, kind in [("/favicon.ico", "image/x-icon"), ("/icon.png", "image/png"), ("/icon.svg", "image/svg+xml")]:
+        r = httpx.get(url + path)
+        assert r.status_code == 200 and r.headers["content-type"].startswith(kind) and r.content
+
+    async def server_icons(mode):
+        async with Client(url + "/mcp", mode=mode) as client:
+            return [i.src for i in client.server_info.icons]
+
+    for mode in ("legacy", "auto"):
+        assert asyncio.run(server_icons(mode)) == [url + "/icon.png", url + "/icon.svg"], mode
 
 
 def test_rate_limit_refuses_one_visitor_and_not_the_next(tmp_path):
